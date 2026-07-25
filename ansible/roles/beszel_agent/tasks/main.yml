@@ -12,6 +12,12 @@
       - beszel_agent_docker_host is match('^tcp://127\.0\.0\.1:[0-9]+$')
       - beszel_agent_gpu_device is match('^/dev/dri/card[0-9]+$')
       - beszel_agent_nvme_device is match('^/dev/nvme[0-9]+$')
+      - beszel_agent_gpu_monitoring_enabled is boolean
+      - beszel_agent_temperature_monitoring_enabled is boolean
+      - beszel_agent_gpu_runtime_pm_enabled is boolean
+      - beszel_agent_gpu_pci_vendor_id is match('^0x[0-9a-f]{4}$')
+      - beszel_agent_gpu_pci_device_id is match('^0x[0-9a-f]{4}$')
+      - beszel_agent_gpu_autosuspend_delay_ms | int >= 0
       - beszel_agent_perf_event_paranoid | int <= 2
     fail_msg: >-
       This role requires a Debian-family x86_64 systemd host and valid pinned,
@@ -38,7 +44,13 @@
 
 - name: Install host monitoring packages
   ansible.builtin.apt:
-    name: "{{ beszel_agent_packages }}"
+    name: >-
+      {{
+        beszel_agent_packages +
+        (beszel_agent_gpu_packages
+         if beszel_agent_gpu_monitoring_enabled | bool
+         else [])
+      }}
     state: present
     update_cache: true
 
@@ -51,10 +63,13 @@
   ansible.builtin.user:
     name: "{{ beszel_agent_user }}"
     group: "{{ beszel_agent_group }}"
-    groups:
-      - video
-      - render
-    append: true
+    groups: >-
+      {{
+        ['video', 'render']
+        if beszel_agent_gpu_monitoring_enabled | bool
+        else []
+      }}
+    append: false
     create_home: false
     home: "{{ beszel_agent_state_dir }}"
     shell: /usr/sbin/nologin
@@ -113,6 +128,13 @@
     owner: root
     group: root
     mode: "0644"
+  when: beszel_agent_gpu_monitoring_enabled | bool
+
+- name: Remove unused Intel GPU perf-event sysctl
+  ansible.builtin.file:
+    path: /etc/sysctl.d/99-beszel-intel-gpu.conf
+    state: absent
+  when: not (beszel_agent_gpu_monitoring_enabled | bool)
 
 - name: Inspect active Intel GPU perf-event setting
   ansible.builtin.command:
@@ -122,6 +144,7 @@
       - kernel.perf_event_paranoid
   register: beszel_agent_active_perf_event_paranoid
   changed_when: false
+  when: beszel_agent_gpu_monitoring_enabled | bool
 
 - name: Enforce active Intel GPU perf-event setting
   ansible.builtin.command:
@@ -130,8 +153,92 @@
       - --write
       - "kernel.perf_event_paranoid={{ beszel_agent_perf_event_paranoid }}"
   when: >-
+    (beszel_agent_gpu_monitoring_enabled | bool) and
     (beszel_agent_active_perf_event_paranoid.stdout | int) !=
     (beszel_agent_perf_event_paranoid | int)
+
+- name: Read the configured GPU PCI vendor ID
+  ansible.builtin.slurp:
+    src: "/sys/class/drm/{{ beszel_agent_gpu_device | basename }}/device/vendor"
+  register: beszel_agent_gpu_vendor
+
+- name: Read the configured GPU PCI device ID
+  ansible.builtin.slurp:
+    src: "/sys/class/drm/{{ beszel_agent_gpu_device | basename }}/device/device"
+  register: beszel_agent_gpu_pci_device
+
+- name: Validate the configured GPU PCI identity
+  ansible.builtin.assert:
+    that:
+      - >-
+        (beszel_agent_gpu_vendor.content | b64decode | trim) ==
+        beszel_agent_gpu_pci_vendor_id
+      - >-
+        (beszel_agent_gpu_pci_device.content | b64decode | trim) ==
+        beszel_agent_gpu_pci_device_id
+    fail_msg: >-
+      The configured DRM device does not match the expected Intel Arc PCI
+      identity. Update the GPU device or PCI ID variables explicitly.
+
+- name: Resolve the configured GPU PCI sysfs path
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/readlink
+      - --canonicalize
+      - "/sys/class/drm/{{ beszel_agent_gpu_device | basename }}/device"
+  register: beszel_agent_gpu_pci_sysfs_path
+  changed_when: false
+
+- name: Install the Intel Arc runtime-power udev rule
+  ansible.builtin.template:
+    src: 80-intel-arc-runtime-pm.rules.j2
+    dest: /etc/udev/rules.d/80-intel-arc-runtime-pm.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload udev rules
+  when: beszel_agent_gpu_runtime_pm_enabled | bool
+
+- name: Remove the Intel Arc runtime-power udev rule
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/80-intel-arc-runtime-pm.rules
+    state: absent
+  notify: Reload udev rules
+  when: not (beszel_agent_gpu_runtime_pm_enabled | bool)
+
+- name: Inspect active Intel Arc runtime-power settings
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/cat
+      - "{{ item }}"
+  loop:
+    - "{{ beszel_agent_gpu_pci_sysfs_path.stdout }}/power/control"
+    - "{{ beszel_agent_gpu_pci_sysfs_path.stdout }}/power/autosuspend_delay_ms"
+  register: beszel_agent_gpu_runtime_pm_settings
+  changed_when: false
+  when: beszel_agent_gpu_runtime_pm_enabled | bool
+
+- name: Enable Intel Arc runtime power management
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/tee
+      - "{{ beszel_agent_gpu_pci_sysfs_path.stdout }}/power/control"
+    stdin: auto
+  when:
+    - beszel_agent_gpu_runtime_pm_enabled | bool
+    - beszel_agent_gpu_runtime_pm_settings.results[0].stdout | trim != "auto"
+
+- name: Set Intel Arc autosuspend delay
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/tee
+      - "{{ beszel_agent_gpu_pci_sysfs_path.stdout }}/power/autosuspend_delay_ms"
+    stdin: "{{ beszel_agent_gpu_autosuspend_delay_ms | string }}"
+  when:
+    - beszel_agent_gpu_runtime_pm_enabled | bool
+    - >-
+      beszel_agent_gpu_runtime_pm_settings.results[1].stdout | int !=
+      beszel_agent_gpu_autosuspend_delay_ms | int
 
 - name: Install the device-specific NVMe ACL rule
   ansible.builtin.template:
@@ -171,6 +278,14 @@
     group: root
     mode: "0644"
   notify: Restart Beszel agent
+
+- name: Remove the superseded manual GPU power override
+  ansible.builtin.file:
+    path: /etc/systemd/system/beszel-agent.service.d/gpu-power.conf
+    state: absent
+  notify:
+    - Reload systemd
+    - Restart Beszel agent
 
 - name: Read local enrollment credentials
   ansible.builtin.set_fact:

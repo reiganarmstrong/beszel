@@ -14,6 +14,16 @@ beszel_agent_filesystem: /dev/nvme0n1p2
 beszel_agent_gpu_device: /dev/dri/card0
 beszel_agent_nvme_device: /dev/nvme0
 
+# The headless Arc card should favor PCI runtime suspension over telemetry.
+# Beszel's generic temperature scan reads i915 hwmon before applying filters,
+# so both GPU and temperature collection are disabled to avoid waking it.
+beszel_agent_gpu_monitoring_enabled: false
+beszel_agent_temperature_monitoring_enabled: false
+beszel_agent_gpu_runtime_pm_enabled: true
+beszel_agent_gpu_pci_vendor_id: "0x8086"
+beszel_agent_gpu_pci_device_id: "0x56a1"
+beszel_agent_gpu_autosuspend_delay_ms: 1000
+
 # These paths are read on the Ansible controller only when enabling the agent.
 beszel_agent_key_source: /srv/beszel/secrets/agent_key
 beszel_agent_token_source: /srv/beszel/secrets/agent_token

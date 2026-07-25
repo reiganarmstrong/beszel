@@ -11,7 +11,9 @@ ConditionPathExists={{ beszel_agent_config_dir }}/agent_token
 Type=simple
 User={{ beszel_agent_user }}
 Group={{ beszel_agent_group }}
+{% if beszel_agent_gpu_monitoring_enabled | bool %}
 SupplementaryGroups=video render
+{% endif %}
 EnvironmentFile={{ beszel_agent_config_dir }}/beszel-agent.env
 Environment=KEY_FILE=%d/agent_key
 Environment=TOKEN_FILE=%d/agent_token
@@ -23,10 +25,12 @@ RestartSec=5s
 StateDirectory=beszel-agent
 UMask=0077
 
-AmbientCapabilities=CAP_PERFMON CAP_SYS_RAWIO CAP_SYS_ADMIN
-CapabilityBoundingSet=CAP_PERFMON CAP_SYS_RAWIO CAP_SYS_ADMIN
+AmbientCapabilities={% if beszel_agent_gpu_monitoring_enabled | bool %}CAP_PERFMON {% endif %}CAP_SYS_RAWIO CAP_SYS_ADMIN
+CapabilityBoundingSet={% if beszel_agent_gpu_monitoring_enabled | bool %}CAP_PERFMON {% endif %}CAP_SYS_RAWIO CAP_SYS_ADMIN
 DevicePolicy=closed
+{% if beszel_agent_gpu_monitoring_enabled | bool %}
 DeviceAllow={{ beszel_agent_gpu_device }} rw
+{% endif %}
 DeviceAllow={{ beszel_agent_nvme_device }} rw
 
 KeyringMode=private

@@ -21,12 +21,21 @@ beszel_agent_nvme_device: /dev/nvme0
 beszel_agent_key_source: /srv/beszel/secrets/agent_key
 beszel_agent_token_source: /srv/beszel/secrets/agent_token
 
+beszel_agent_gpu_monitoring_enabled: false
+beszel_agent_temperature_monitoring_enabled: false
+beszel_agent_gpu_runtime_pm_enabled: true
+beszel_agent_gpu_pci_vendor_id: "0x8086"
+beszel_agent_gpu_pci_device_id: "0x56a1"
+beszel_agent_gpu_autosuspend_delay_ms: 1000
+
 beszel_agent_perf_event_paranoid: 2
 beszel_agent_smart_interval: 1h
 beszel_agent_enabled: false
 
 beszel_agent_packages:
   - acl
-  - intel-gpu-tools
   - lm-sensors
   - smartmontools
+
+beszel_agent_gpu_packages:
+  - intel-gpu-tools

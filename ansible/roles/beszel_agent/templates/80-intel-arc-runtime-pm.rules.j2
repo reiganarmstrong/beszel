@@ -1,0 +1,3 @@
+# Managed by Ansible. Allow the headless Intel Arc GPU to enter PCI runtime
+# suspend without relying on a boot-specific PCI address.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="{{ beszel_agent_gpu_pci_vendor_id }}", ATTR{device}=="{{ beszel_agent_gpu_pci_device_id }}", ATTR{power/control}="auto", ATTR{power/autosuspend_delay_ms}="{{ beszel_agent_gpu_autosuspend_delay_ms }}"

@@ -23,15 +23,18 @@ Nothing in this repository is deployed automatically.
 
 The native agent is configured to collect:
 
-- Ryzen CPU load and `k10temp` temperature sensors
+- Ryzen CPU load
 - memory and swap utilization
 - root filesystem capacity and NVMe disk I/O
-- NVMe temperature and S.M.A.R.T. health
-- Intel Arc utilization, memory, temperature, and power through
-  `intel_gpu_top`
+- NVMe S.M.A.R.T. health
 - host network throughput
 - Docker container health and resource usage
 - systemd unit status and resource usage
+
+GPU and temperature collection are intentionally disabled. Polling the Intel
+Arc A750's i915 hwmon interface prevents effective PCI runtime suspension on
+this host. The Ansible role instead enables runtime power management for the
+headless card and configures a one-second autosuspend delay.
 
 ## Repository layout
 
@@ -76,7 +79,9 @@ and registration token before the agent can start:
 
 See [the deployment guide](docs/deployment.md) for exact commands and
 verification steps. See [the design notes](docs/design.md) for the trust
-boundaries and hardware-access rationale.
+boundaries and hardware-access rationale. See
+[GPU power management](docs/gpu-power-management.md) for the measured behavior,
+configuration tradeoffs, and diagnostic procedure.
 
 ## Secret and data hygiene
 

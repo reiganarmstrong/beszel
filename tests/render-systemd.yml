@@ -15,3 +15,33 @@
         mode: "0644"
       vars:
         beszel_agent_binary_path: /bin/true
+
+    - name: Render the agent environment template
+      ansible.builtin.template:
+        src: ../ansible/roles/beszel_agent/templates/beszel-agent.env.j2
+        dest: "{{ lookup('env', 'BESZEL_ENV_VERIFY_OUTPUT') }}"
+        mode: "0644"
+
+    - name: Render the Intel Arc runtime-power rule
+      ansible.builtin.template:
+        src: ../ansible/roles/beszel_agent/templates/80-intel-arc-runtime-pm.rules.j2
+        dest: "{{ lookup('env', 'BESZEL_UDEV_VERIFY_OUTPUT') }}"
+        mode: "0644"
+
+    - name: Render the telemetry-enabled service template
+      ansible.builtin.template:
+        src: ../ansible/roles/beszel_agent/templates/beszel-agent.service.j2
+        dest: "{{ lookup('env', 'BESZEL_GPU_SYSTEMD_VERIFY_OUTPUT') }}"
+        mode: "0644"
+      vars:
+        beszel_agent_binary_path: /bin/true
+        beszel_agent_gpu_monitoring_enabled: true
+
+    - name: Render the telemetry-enabled environment template
+      ansible.builtin.template:
+        src: ../ansible/roles/beszel_agent/templates/beszel-agent.env.j2
+        dest: "{{ lookup('env', 'BESZEL_GPU_ENV_VERIFY_OUTPUT') }}"
+        mode: "0644"
+      vars:
+        beszel_agent_gpu_monitoring_enabled: true
+        beszel_agent_temperature_monitoring_enabled: true

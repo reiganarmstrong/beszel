@@ -11,14 +11,31 @@ start Docker Compose or configure Tailscale.
 - `/etc/beszel-agent/beszel-agent.env`
 - `/etc/beszel-agent/agent_key` and `agent_token`
 - `/etc/systemd/system/beszel-agent.service`
-- `/etc/sysctl.d/99-beszel-intel-gpu.conf`
+- `/etc/sysctl.d/99-beszel-intel-gpu.conf` when GPU monitoring is enabled
 - `/etc/udev/rules.d/70-beszel-nvme.rules`
+- `/etc/udev/rules.d/80-intel-arc-runtime-pm.rules`
 - dedicated `beszel` user and `/var/lib/beszel-agent`
 
 The archive checksum is mandatory. The service receives a narrow capability
 bounding set and device policy rather than running as root or joining the
 `docker` group. Systemd credentials make the root-only key and token readable
 to the service without relaxing their on-disk permissions.
+
+The default configuration prioritizes idle power on the headless Intel Arc
+A750:
+
+- PCI runtime power control is set to `auto`.
+- The autosuspend delay is set to 1000 milliseconds.
+- Beszel GPU monitoring is disabled with `SKIP_GPU=true`.
+- Beszel temperature collection is disabled with an explicitly empty
+  `SENSORS` value.
+
+Disabling all temperatures is intentional. Beszel enumerates every hwmon
+temperature before applying a sensor blacklist, and reading the i915
+temperature wakes the card. Set both
+`beszel_agent_gpu_monitoring_enabled: true` and
+`beszel_agent_temperature_monitoring_enabled: true` only when telemetry is
+more important than runtime suspension.
 
 ## Usage
 
@@ -37,4 +54,5 @@ to `true`, and apply the role again.
 
 The role supports Ubuntu/Debian on x86_64 and expects the configured Intel GPU
 and NVMe devices to exist. Change the variables explicitly if device names
-change.
+change. The PCI vendor and device IDs are validated before the role installs
+or applies the runtime-power configuration.

@@ -29,8 +29,9 @@ Run the read-only checks:
 ./scripts/preflight.sh
 ```
 
-The current `kernel.perf_event_paranoid` value may be higher than `2`.
-That is expected before applying Ansible.
+The role only changes `kernel.perf_event_paranoid` when Intel GPU monitoring is
+enabled. The default power-conscious configuration does not require
+`intel_gpu_top`.
 
 ## 2. Start the hub and Docker proxy
 
@@ -100,9 +101,9 @@ Apply when the preview is correct:
 ansible-playbook -i inventory.yml deploy.yml -e @vars.yml
 ```
 
-The role installs packages and the verified agent binary, configures the Intel
-GPU perf setting and NVMe ACL, and enables the systemd unit. It does not start
-or change the Compose services.
+The role installs packages and the verified agent binary, configures the NVMe
+ACL, enables Intel Arc runtime power management, and enables the systemd unit.
+It does not start or change the Compose services.
 
 Verify collection:
 
@@ -113,8 +114,25 @@ curl --fail http://127.0.0.1:2375/_ping
 ```
 
 The system should register automatically through the universal token. Confirm
-that CPU, temperature, memory, disk, GPU, network, Docker, and systemd panels
-populate in the hub.
+that CPU, memory, disk, network, Docker, and systemd panels populate in the
+hub. GPU and temperature panels are intentionally absent.
+
+Verify the headless Arc card without reading its hwmon files:
+
+```sh
+gpu_pci_device="$(readlink -f /sys/class/drm/card0/device)"
+cat "$gpu_pci_device/power/control"
+cat "$gpu_pci_device/power/autosuspend_delay_ms"
+cat "$gpu_pci_device/power/runtime_status"
+cat "$gpu_pci_device/power/runtime_suspended_time"
+cat "$gpu_pci_device/power_state"
+pgrep -a intel_gpu_top || true
+```
+
+After the one-second delay, an idle card should spend most of its time with
+`runtime_status` set to `suspended` and `power_state` set to `D3hot`. The
+suspended-time counter should continue increasing, and no `intel_gpu_top`
+process should exist.
 
 ## 5. Add private Tailscale HTTPS
 

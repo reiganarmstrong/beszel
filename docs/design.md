@@ -27,15 +27,21 @@ SSH listener.
 
 The host exposes:
 
-- Ryzen temperature through the `k10temp` hwmon driver
 - the Arc A750 at `/dev/dri/card0`
 - the root NVMe controller at `/dev/nvme0`
 
-Ansible installs the required userspace utilities, sets
-`kernel.perf_event_paranoid=2`, adds the agent to the `video` and `render`
-groups, and gives only the `beszel` user a device ACL for the NVMe controller.
-The systemd capability bounding set limits the service to the three
-capabilities required by `intel_gpu_top` and `smartctl`.
+The default deployment does not grant the agent access to the GPU device or
+the `video` and `render` groups. It disables Beszel GPU and temperature
+collection because both the Intel collector and the generic hwmon scan prevent
+effective runtime suspension. Ansible identifies the A750 by PCI vendor and
+device ID, sets runtime power control to `auto`, and applies a one-second
+autosuspend delay. The same settings are persisted through a udev rule without
+depending on a boot-specific PCI address.
+
+The agent retains the narrow capabilities and device ACL required for NVMe
+S.M.A.R.T. collection. If GPU monitoring is explicitly enabled, the role also
+installs `intel-gpu-tools`, grants the GPU device and group access, adds
+`CAP_PERFMON`, and configures `kernel.perf_event_paranoid`.
 
 The NVMe device and GPU device are explicit variables so a hardware change
 fails visibly instead of silently monitoring a different device.
