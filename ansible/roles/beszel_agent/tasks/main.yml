@@ -113,7 +113,25 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Apply Beszel sysctl settings
+
+- name: Inspect active Intel GPU perf-event setting
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/sysctl
+      - --values
+      - kernel.perf_event_paranoid
+  register: beszel_agent_active_perf_event_paranoid
+  changed_when: false
+
+- name: Enforce active Intel GPU perf-event setting
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/sysctl
+      - --write
+      - "kernel.perf_event_paranoid={{ beszel_agent_perf_event_paranoid }}"
+  when: >-
+    (beszel_agent_active_perf_event_paranoid.stdout | int) !=
+    (beszel_agent_perf_event_paranoid | int)
 
 - name: Install the device-specific NVMe ACL rule
   ansible.builtin.template:
@@ -161,16 +179,18 @@
   no_log: true
   when: beszel_agent_enabled | bool
 
-- name: Validate enrollment credentials
-  ansible.builtin.assert:
-    that:
-      - beszel_agent_key_value is match('^ssh-ed25519 [A-Za-z0-9+/=]+(?: .*)?$')
-      - beszel_agent_token_value | length >= 16
-      - "'REPLACE_' not in beszel_agent_key_value"
-      - "'REPLACE_' not in beszel_agent_token_value"
-    fail_msg: "Real Beszel agent key and token files are required before enabling."
+- name: Reject invalid enrollment credentials
+  ansible.builtin.fail:
+    msg: "Real Beszel agent key and token files are required before enabling."
+  when: >-
+    (beszel_agent_enabled | bool) and (
+      (not beszel_agent_key_value.startswith('ssh-ed25519 ')) or
+      (beszel_agent_key_value | length < 32) or
+      (beszel_agent_token_value | length < 16) or
+      ('REPLACE_' in beszel_agent_key_value) or
+      ('REPLACE_' in beszel_agent_token_value)
+    )
   no_log: true
-  when: beszel_agent_enabled | bool
 
 - name: Install enrollment credentials
   ansible.builtin.copy:
