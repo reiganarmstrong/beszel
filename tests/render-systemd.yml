@@ -1,0 +1,17 @@
+---
+- name: Render the Beszel agent service for static validation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../ansible/roles/beszel_agent/defaults/main.yml
+
+  tasks:
+    - name: Render the service template
+      ansible.builtin.template:
+        src: ../ansible/roles/beszel_agent/templates/beszel-agent.service.j2
+        dest: "{{ lookup('env', 'BESZEL_SYSTEMD_VERIFY_OUTPUT') }}"
+        mode: "0644"
+      vars:
+        beszel_agent_binary_path: /bin/true

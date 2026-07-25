@@ -1,0 +1,53 @@
+[Unit]
+Description=Beszel native monitoring agent
+Documentation=https://beszel.dev/guide/agent-installation
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+ConditionPathExists={{ beszel_agent_config_dir }}/agent_key
+ConditionPathExists={{ beszel_agent_config_dir }}/agent_token
+
+[Service]
+Type=simple
+User={{ beszel_agent_user }}
+Group={{ beszel_agent_group }}
+SupplementaryGroups=video render
+EnvironmentFile={{ beszel_agent_config_dir }}/beszel-agent.env
+Environment=KEY_FILE=%d/agent_key
+Environment=TOKEN_FILE=%d/agent_token
+LoadCredential=agent_key:{{ beszel_agent_config_dir }}/agent_key
+LoadCredential=agent_token:{{ beszel_agent_config_dir }}/agent_token
+ExecStart={{ beszel_agent_binary_path }}
+Restart=on-failure
+RestartSec=5s
+StateDirectory=beszel-agent
+UMask=0077
+
+AmbientCapabilities=CAP_PERFMON CAP_SYS_RAWIO CAP_SYS_ADMIN
+CapabilityBoundingSet=CAP_PERFMON CAP_SYS_RAWIO CAP_SYS_ADMIN
+DevicePolicy=closed
+DeviceAllow={{ beszel_agent_gpu_device }} rw
+DeviceAllow={{ beszel_agent_nvme_device }} rw
+
+KeyringMode=private
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+ReadWritePaths={{ beszel_agent_state_dir }}
+RemoveIPC=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

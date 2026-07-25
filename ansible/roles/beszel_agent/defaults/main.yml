@@ -1,0 +1,32 @@
+---
+beszel_agent_version: "0.18.7"
+beszel_agent_archive_url: >-
+  https://github.com/henrygd/beszel/releases/download/v0.18.7/beszel-agent_linux_amd64.tar.gz
+beszel_agent_archive_checksum: >-
+  sha256:4ae327aac5ad5a231845b0ef613066d555bbe52f7ecb2f28a53d07c04e689aff
+
+beszel_agent_user: beszel
+beszel_agent_group: beszel
+beszel_agent_install_root: /usr/local/lib/beszel-agent
+beszel_agent_binary_path: /usr/local/bin/beszel-agent
+beszel_agent_config_dir: /etc/beszel-agent
+beszel_agent_state_dir: /var/lib/beszel-agent
+
+beszel_agent_hub_url: http://127.0.0.1:8090
+beszel_agent_docker_host: tcp://127.0.0.1:2375
+beszel_agent_system_name: pc
+beszel_agent_filesystem: /dev/nvme0n1p2
+beszel_agent_gpu_device: /dev/dri/card0
+beszel_agent_nvme_device: /dev/nvme0
+beszel_agent_key_source: /srv/beszel/secrets/agent_key
+beszel_agent_token_source: /srv/beszel/secrets/agent_token
+
+beszel_agent_perf_event_paranoid: 2
+beszel_agent_smart_interval: 1h
+beszel_agent_enabled: false
+
+beszel_agent_packages:
+  - acl
+  - intel-gpu-tools
+  - lm-sensors
+  - smartmontools

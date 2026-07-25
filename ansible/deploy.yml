@@ -1,0 +1,8 @@
+---
+- name: Install and configure the native Beszel agent
+  hosts: beszel_hosts
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: beszel_agent

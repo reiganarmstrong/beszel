@@ -1,0 +1,25 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Apply Beszel sysctl settings
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/sysctl
+      - --system
+  changed_when: true
+
+- name: Reload udev rules
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/udevadm
+      - control
+      - --reload-rules
+  changed_when: true
+
+- name: Restart Beszel agent
+  ansible.builtin.systemd_service:
+    name: beszel-agent.service
+    state: restarted
+  when: beszel_agent_enabled | bool

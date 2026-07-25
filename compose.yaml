@@ -1,0 +1,50 @@
+name: ${COMPOSE_PROJECT_NAME:-beszel}
+
+services:
+  hub:
+    image: ${BESZEL_IMAGE:-henrygd/beszel:0.18.7}
+    container_name: beszel-hub
+    restart: unless-stopped
+    init: true
+    environment:
+      APP_URL: ${BESZEL_APP_URL:-https://pc.your-tailnet.ts.net:9443}
+      CHECK_UPDATES: "false"
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - ${BESZEL_BIND_ADDRESS:-127.0.0.1}:${BESZEL_PORT:-8090}:8090
+    volumes:
+      - ${BESZEL_DATA_LOCATION:-./data/hub}:/beszel_data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/beszel", "health", "--url", "http://127.0.0.1:8090"]
+      interval: 120s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 1m
+
+  docker-socket-proxy:
+    image: ${SOCKET_PROXY_IMAGE:-lscr.io/linuxserver/socket-proxy:latest@sha256:b3c91258489c6d6ef26f20e9681177e3e861798466a2b85a3572ee0464c5e088}
+    container_name: beszel-docker-socket-proxy
+    restart: unless-stopped
+    init: true
+    environment:
+      CONTAINERS: "1"
+      POST: "0"
+      ALLOW_START: "0"
+      ALLOW_STOP: "0"
+      ALLOW_RESTARTS: "0"
+      ALLOW_PAUSE: "0"
+      ALLOW_UNPAUSE: "0"
+    ports:
+      - ${DOCKER_PROXY_BIND_ADDRESS:-127.0.0.1}:${DOCKER_PROXY_PORT:-2375}:2375
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run:size=16m,mode=0755
+      - /var/lib/haproxy:size=16m,mode=0755
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s

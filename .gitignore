@@ -1,0 +1,30 @@
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Enrollment credentials
+secrets/*
+!secrets/*.example
+
+# Beszel/PocketBase live state
+data/
+
+# Local Ansible state
+/.ansible/
+ansible/inventory.yml
+ansible/vars.yml
+ansible/.vault-password
+ansible/*.retry
+
+# Local tooling metadata
+.agents/
+.codex/
+
+# Runtime and editor output
+*.log
+*.swp
+*.swo
+.DS_Store
+.idea/
+.vscode/
